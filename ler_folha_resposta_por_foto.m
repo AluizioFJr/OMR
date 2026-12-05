@@ -1,6 +1,6 @@
 function resultado = ler_folha_resposta_por_foto(nomeImagem, debugPlot)
 % Código de retificação de Ariane Chiminazzo e Matheus Salvi
-% (projeto OMR, IF69D, UTFPR, 2025.2), com ajuste no filtro de marcadores.
+% (projeto OMR, IF69D, UTFPR, 2025.2), com detecção local dos marcadores.
 % Lê a foto, detecta os 4 marcadores dos cantos, aplica transformação
 % projetiva pro tamanho original (2480x3508), e então utiliza
 % ler_folha_resposta_retificada na imagem corrigida.
@@ -16,85 +16,68 @@ function resultado = ler_folha_resposta_por_foto(nomeImagem, debugPlot)
         G = Iorig;
     end
 
-    G = mat2gray(G);
-
+    % Detecta os marcadores em uma cópia reduzida e retifica a foto original.
+    G = im2double(G);
     [Hf, Wf] = size(G);
+    reducao = min(1, 1600 / max(Hf, Wf));
+    if reducao < 1
+        G = imresize(G, round([Hf Wf] * reducao));
+    end
+    [H, W] = size(G);
 
-    % ESTIMAR ESCALA PARA TAMANHO DOS MARCADORES
-    % tamanho original da folha e do quadrado:
     larguraOrig = 2480;
     alturaOrig = 3508;
-    ladoQuadOrig = 80; % mesmo da gera_folha_resposta
+    ladoQuadOrig = 80;
+    ladoQuadEst = ladoQuadOrig * mean([H / alturaOrig, W / larguraOrig]);
+    areaMin = (0.5 * ladoQuadEst)^2;
+    areaMax = (2 * ladoQuadEst)^2;
 
-    escalaY = Hf / alturaOrig;
-    escalaX = Wf / larguraOrig;
-    escala = (escalaX + escalaY) / 2;
+    % Compara cada pixel com a iluminação da vizinhança para tolerar sombras.
+    fundo = imgaussfilt(G, max(2, 0.75 * ladoQuadEst));
+    BW = fundo - G > 0.13;
+    stats = regionprops(BW, 'Area', 'BoundingBox', 'Centroid', 'Extent');
 
-    ladoQuadEst = ladoQuadOrig * escala;
-
-    areaMin = (ladoQuadEst * 0.5)^2;
-    areaMax = (ladoQuadEst * 2.0)^2;
-
-    % BINARIZAR E ACHAR COMPONENTES PRETOS GRANDES
-    T = graythresh(G); % limiar de Otsu (0..1)
-    BW = G < T * 0.7; % pega regiões mais escuras
-
-    BW = bwareaopen(BW, round(areaMin/2));  % remove pequenos ruídos
-
-    stats = regionprops(BW, 'Area', 'BoundingBox', 'Centroid');
-
-    candidatos = [];
+    candidatos = zeros(0, 3);
     for i = 1:numel(stats)
-        A = stats(i).Area;
-        if A < areaMin || A > areaMax
-            continue;
+        caixa = stats(i).BoundingBox;
+        aspecto = caixa(3) / caixa(4);
+        area = stats(i).Area;
+        if area >= areaMin && area <= areaMax && ...
+                aspecto >= 0.55 && aspecto <= 1.6 && stats(i).Extent >= 0.48
+            candidatos(end+1, :) = [stats(i).Centroid, area]; %#ok<AGROW>
         end
-        bb = stats(i).BoundingBox;
-        w  = bb(3); h = bb(4);
-        aspecto = w/h;
-        if aspecto < 0.55 || aspecto > 1.6
-            continue;  % rejeita componentes alongados na foto
+    end
+
+    if size(candidatos, 1) < 4
+        error('Menos de quatro marcadores encontrados. Confira os cantos na foto.');
+    end
+
+    % Entre os candidatos maiores, procura o quadrilátero convexo mais amplo.
+    % Assim uma marca no interior não toma o lugar de um canto menor.
+    candidatos = sortrows(candidatos, -3);
+    grupos = nchoosek(1:min(12, size(candidatos, 1)), 4);
+    maiorArea = 0;
+    pontos = [];
+    for i = 1:size(grupos, 1)
+        grupo = sortrows(candidatos(grupos(i, :), 1:2), 2);
+        topo = sortrows(grupo(1:2, :), 1);
+        base = sortrows(grupo(3:4, :), -1);
+        cantos = [topo; base]; % superior esq., superior dir., inferior dir., inferior esq.
+        lados = circshift(cantos, -1, 1) - cantos;
+        proximos = circshift(lados, -1, 1);
+        giros = lados(:, 1) .* proximos(:, 2) - lados(:, 2) .* proximos(:, 1);
+        area = polyarea(cantos(:, 1), cantos(:, 2));
+        if all(giros > 0) && area > maiorArea
+            maiorArea = area;
+            pontos = cantos;
         end
-
-        candidatos = [candidatos; stats(i).Centroid, A]; %#ok<AGROW>
+    end
+    if maiorArea < 0.12 * H * W
+        error('Os marcadores encontrados não delimitam a folha. Confira os cantos na foto.');
     end
 
-    if size(candidatos,1) < 4
-        warning('Não foram encontrados 4 marcadores de canto. Encontrados: %d', size(candidatos,1));
-    end
-
-    % Pega os 4 maiores por área
-    if isempty(candidatos)
-        error('Nenhum marcador de canto detectado.');
-    end
-
-    % ordenar por área desc e pegar até 4
-    [~, idxOrd] = sort(candidatos(:,3), 'descend');
-    idxUse = idxOrd(1:min(4,numel(idxOrd)));
-    pontos = candidatos(idxUse,1:2); % [x y]
-
-    if size(pontos,1) < 4
-        error('Menos de 4 marcadores válidos encontrados.');
-    end
-
-    % ORDENAR PONTOS: TL, TR, BR, BL
-    % ordena por Y (topo -> baixo)
-    [~, idxY] = sort(pontos(:,2));
-    top2 = pontos(idxY(1:2),:);
-    bottom2 = pontos(idxY(3:4),:);
-
-    % dentro dos top2, menor X = TL, maior X = TR
-    [~, idxTopX] = sort(top2(:,1));
-    TL = top2(idxTopX(1),:);
-    TR = top2(idxTopX(2),:);
-
-    % dentro dos bottom2, menor X = BL, maior X = BR
-    [~, idxBotX] = sort(bottom2(:,1));
-    BL = bottom2(idxBotX(1),:);
-    BR = bottom2(idxBotX(2),:);
-
-    movingPoints = [TL; TR; BR; BL]; % na imagem da foto
-
+    % Volta dos centros de pixel da cópia para as coordenadas da foto.
+    movingPoints = (pontos - 0.5) .* [Wf / W, Hf / H] + 0.5;
 
     % PONTOS DE DESTINO: CENTROS DOS QUADRADOS NA FOLHA ORIGINAL 
     W0 = larguraOrig;
