@@ -1,8 +1,9 @@
 function resultado = ler_folha_resposta_por_foto(nomeImagem, debugPlot)
-addpath('Metodos_Auxiliares');
-% lê foto, detecta os 4 marcadores dos cantos, aplica transformação
+% Código de retificação de Ariane Chiminazzo e Matheus Salvi
+% (projeto OMR, IF69D, UTFPR, 2025.2), com ajuste no filtro de marcadores.
+% Lê a foto, detecta os 4 marcadores dos cantos, aplica transformação
 % projetiva pro tamanho original (2480x3508), e então utiliza
-% ler_folha_respostas na imagem corrigida
+% ler_folha_resposta_retificada na imagem corrigida.
     if nargin < 2
         debugPlot = true;
     end
@@ -31,7 +32,7 @@ addpath('Metodos_Auxiliares');
 
     ladoQuadEst = ladoQuadOrig * escala;
 
-    areaMin = (ladoQuadEst * 0.5)^2; % elevado ao quadrado porque os marc são detectados como área
+    areaMin = (ladoQuadEst * 0.5)^2;
     areaMax = (ladoQuadEst * 2.0)^2;
 
     % BINARIZAR E ACHAR COMPONENTES PRETOS GRANDES
@@ -51,8 +52,8 @@ addpath('Metodos_Auxiliares');
         bb = stats(i).BoundingBox;
         w  = bb(3); h = bb(4);
         aspecto = w/h;
-        if aspecto < 0.7 || aspecto > 1.3
-            continue;  % não é quase quadrado
+        if aspecto < 0.55 || aspecto > 1.6
+            continue;  % rejeita componentes alongados na foto
         end
 
         candidatos = [candidatos; stats(i).Centroid, A]; %#ok<AGROW>
@@ -103,10 +104,10 @@ addpath('Metodos_Auxiliares');
     tamQuad = ladoQuadOrig; % 80
 
     % centros dos marcadores na folha gerada
-    dst_TL = [margem + tamQuad/2, margem + tamQuad/2];
-    dst_TR = [W0 - margem - tamQuad/2, margem + tamQuad/2];
-    dst_BL = [margem + tamQuad/2, H0 - margem - tamQuad/2];
-    dst_BR = [W0 - margem - tamQuad/2, H0 - margem - tamQuad/2];
+    dst_TL = [margem + tamQuad/2, margem + tamQuad/2      ];
+    dst_TR = [W0 - margem - tamQuad/2, margem + tamQuad/2      ];
+    dst_BL = [margem + tamQuad/2, H0 - margem - tamQuad/2 ];
+    dst_BR = [W0 - margem - tamQuad/2, H0 - margem - tamQuad/2 ];
 
     fixedPoints = [dst_TL; dst_TR; dst_BR; dst_BL];
 
@@ -129,6 +130,6 @@ addpath('Metodos_Auxiliares');
         title('Folha retificada (2480 x 3508)');
     end
 
-    % RODAR ler_folha_respostas NA IMAGEM RETIFICADA
+    % LER AS MARCAS NA FOLHA RETIFICADA
     resultado = ler_folha_resposta_retificada(Icorrigida, debugPlot);
 end

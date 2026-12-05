@@ -1,70 +1,29 @@
-## Instruções
-  Como já estou enviando com os modelos de gabarito e com as imagens de FR para teste prontas na pasta Folhas_Resposta, para executar basta rodar a função `corrigir_provas`
+# Correção de provas por OMR em MATLAB
 
-  Opcionalmente, pode rodar a função `gera_folha_resposta_e_gabarito("X", "X", "folha_resposta.png")` para gerar uma folha resposta em branco para preenchimento manual.
+O programa corrige folhas de 50 questões de múltipla escolha, com cinco alternativas por questão e até quatro tipos de prova. Ele retifica a foto pelos quatro marcadores de canto, mede o contraste local nas posições das bolhas e compara as marcas com as do gabarito fotografado.
 
-  Na pasta Slides_e_Relatorio, você pode encontrar o relatório e os slides da apresentação.
+## Executar os exemplos
 
-### Resposta esperada:
+Abra esta pasta no MATLAB com a Image Processing Toolbox e execute:
 
-  ```xml
-  K>> corrigir_provas
-  Warning: Nenhum círculo na região válida. 
-  > In ler_folha_resposta_retificada (line 74)
-  In ler_folha_resposta_por_foto (line 133)
-  In corrigir_provas (line 17)
-  In matlab.internal.getSettingsRoot (line 2) 
-  Prova FR1 acertou 25 questões da prova A 
-  Prova FR2 acertou 10 questões da prova B 
-  Prova FR3 acertou 40 questões da prova C 
-  Prova FR4 acertou 50 questões da prova D 
-  Prova FR5 não leu corretamente, tente novamente com menos distorções
-  ```
+```matlab
+corrigir_provas
+```
 
-## Estrutura de pastas
+O script lê os quatro gabaritos em `Gabaritos/` e corrige as cinco imagens em `Folhas_Resposta/`. Com `debugPlot = true`, as figuras mostram os marcadores, a retificação e a classificação das bolhas. A saída no console mostra os acertos, a nota e as questões em branco ou com múltiplas marcações.
 
-```text
-.
-├─ Folhas_Resposta/
-│  ├─ fr1.png
-│  ├─ fr2.png
-│  ├─ fr3.png
-│  ├─ fr4.png
-│  └─ fr5.png
-│      └─ (fotos/scans das folhas de resposta dos alunos)
-│
-├─ Gabaritos/
-│  ├─ gabarito_A.png
-│  ├─ gabarito_B.png
-│  ├─ gabarito_C.png
-│  └─ gabarito_D.png
-│      └─ (imagens dos gabaritos oficiais de cada tipo de prova)
-│
-├─ Slides_e_Relatorio/  <----------------------------------------------------------------------------- Aqui você pode encontrar o relatório e os slides da apresentação
-│  ├─ Reconhecimento Ótico de Marcas (OMR) aplicado à correção de provas em MATLAB.pdf
-│  │    └─ Slides da apresentação
-│  └─ Relatório OMR.pdf
-│       └─ Relatório do trabalho
-|
-├─ Metodos_Auxiliares/
-│  ├─ conta_circulos_preenchidos.m
-│  │    └─ funções para contar/detectar bolhas preenchidas
-│  ├─ criar_gabaritos.m
-│  │    └─ script/função para montar a estrutura de gabaritos (ex.: gabaritos.mat)
-│  ├─ gera_folha_resposta_e_gabarito.m
-│  │    └─ gera simultaneamente folha de resposta modelo + gabarito correspondente
-│  └─ gera_multiplos_gabaritos.m
-│       └─ automatiza a criação de vários gabaritos/tipos de prova
-│
-├─ Output/
-│  └─ Resultados/
-│     ├─ corrigir_provas.m
-│     │    └─ script principal de correção das provas (lê folhas e aplica gabaritos)
-│     ├─ gabaritos.mat
-│     │    └─ estrutura MATLAB com os gabaritos de cada tipo (A, B, C, D, ...)
-│     ├─ ler_folha_resposta_por_foto.m
-│     │    └─ lê uma foto da folha, corrige perspectiva e extrai respostas
-│     ├─ ler_folha_resposta_por_foto.asv
-│     │    └─ arquivo de autosave do MATLAB (backup automático, pode ser ignorado)
-│     └─ ler_folha_resposta_retificada.m
-│          └─ versão que lê a folha já retificada (sem distorção) e extrai as marcas
+## Usar suas fotos
+
+1. Imprima `Output/folha_prova.png` e preencha uma folha de gabarito por tipo usado. Marque o tipo e exatamente uma alternativa por questão no gabarito.
+2. Fotografe as folhas em cores, com o papel plano e os quatro marcadores dentro do enquadramento.
+3. Em `corrigir_provas.m`, ajuste `arquivosGabaritos` e `arquivosProvas`. Configure `valoresQuestoes` com 50 valores, na ordem das questões. O padrão é 0,2 ponto por questão. Questões em branco ou com múltiplas marcas valem zero.
+
+## Arquivos principais
+
+- `corrigir_provas.m` importa gabaritos por imagem, valida as marcações e calcula a nota ponderada.
+- `ler_folha_resposta_por_foto.m` detecta os quatro marcadores e aplica a transformação projetiva.
+- `ler_folha_resposta_retificada.m` mede o contraste entre o interior de cada bolha e uma região próxima do papel e classifica as marcações nas posições conhecidas do modelo.
+
+## Créditos
+
+A folha, as imagens de exemplo e a rotina de retificação vêm do projeto de Ariane Chiminazzo e Matheus Salvi (IF69D, UTFPR, 2025.2). Esta adaptação acrescenta a leitura por posições fixas, o tratamento explícito de marcações múltiplas, a leitura dos gabaritos por imagem e a nota ponderada. Os arquivos em `Slides_e_Relatorio/` e `Resultados/` documentam o projeto original. [Repositório original](https://github.com/achmnzz/OMR)
