@@ -36,8 +36,10 @@ As imagens de exemplo disponibilizadas no repositório permitem testar o algorit
 Para visualizar as etapas intermediárias do processamento, mantenha a seguinte configuração no script `corrigir_provas.m`:
 
 ```matlab
-debugPlot = true;
+debugPlot = true; *
 ```
+
+* Alguns debugs intermediários mais específicos deixei comentados no código.
 
 Durante a execução, são apresentadas figuras contendo resultados do processamento, como:
 
